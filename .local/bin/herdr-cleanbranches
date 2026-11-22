@@ -1,0 +1,107 @@
+#!/bin/bash
+
+usage() {
+    printf '%s\n' 'Usage: herdr-cleanbranches [--apply]' \
+        '  Without --apply, list the repositories that would be cleaned (no fetch or deletion).' \
+        '  With --apply, run cleanbranches and close Herdr workspaces whose worktrees it removed.'
+}
+
+case $#:${1:-} in
+    0:) apply=false ;;
+    1:--apply) apply=true ;;
+    1:-h|1:--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+if [[ ${HERDR_ENV:-} != 1 || -z ${HERDR_WORKSPACE_ID:-} ]]; then
+    printf '%s\n' 'Run herdr-cleanbranches from a running Herdr session (any directory).' >&2
+    exit 1
+fi
+
+export PATH="$HOME/.local/bin:$PATH"
+herdr=${HERDR_BIN_PATH:-herdr}
+for cmd in "$herdr" jq git cleanbranches; do
+    command -v "$cmd" >/dev/null || { printf 'Command not found: %s\n' "$cmd" >&2; exit 1; }
+done
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/herdr-cleanbranches.XXXXXXXX") || exit 1
+trap 'rm -rf -- "$tmp"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+"$herdr" workspace list > "$tmp/workspaces.json" || exit 1
+jq -j '
+    .result.workspaces
+    | map(select(.worktree.is_linked_worktree == false))
+    | unique_by(.worktree.repo_key)[]
+    | .worktree.repo_root, "\u0000"
+' "$tmp/workspaces.json" > "$tmp/roots" || exit 1
+jq -j '
+    .result.workspaces[]
+    | select(.worktree.is_linked_worktree == true)
+    | .workspace_id, "\u0000", .worktree.checkout_path, "\u0000"
+' "$tmp/workspaces.json" > "$tmp/linked" || exit 1
+
+contains_path() {
+    local needle=$1 path
+    shift
+    for path in "$@"; do
+        [[ "$path" == "$needle" ]] && return 0
+    done
+    return 1
+}
+
+if [[ ! -s "$tmp/roots" ]]; then
+    printf '%s\n' 'No root Git workspaces found in this Herdr session.'
+    exit 0
+fi
+
+# Match Git's physical paths while the checkouts still exist (e.g. /var vs /private/var).
+while IFS= read -r -d '' id && IFS= read -r -d '' path; do
+    if physical=$(cd -P -- "$path" 2>/dev/null && printf '%s.' "$PWD"); then
+        path=${physical%.}
+    fi
+    printf '%s\0%s\0' "$id" "$path"
+done < "$tmp/linked" > "$tmp/physical" || exit 1
+
+status=0
+while IFS= read -r -d '' -u 3 root; do
+    if ! $apply; then
+        printf 'Would clean %q\n' "$root"
+        continue
+    fi
+    printf 'Cleaning %q\n' "$root"
+    if ! git -C "$root" worktree list --porcelain -z > "$tmp/before"; then
+        status=1
+        continue
+    fi
+    before=()
+    while IFS= read -r -d '' field; do
+        [[ $field == 'worktree '* ]] && before+=("${field#worktree }")
+    done < "$tmp/before"
+
+    # A branch deletion can fail after a worktree was successfully removed.
+    (cd -- "$root" && cleanbranches) || status=1
+
+    if ! git -C "$root" worktree list --porcelain -z > "$tmp/after"; then
+        status=1
+        continue
+    fi
+    after=()
+    while IFS= read -r -d '' field; do
+        [[ $field == 'worktree '* ]] && after+=("${field#worktree }")
+    done < "$tmp/after"
+
+    while IFS= read -r -d '' -u 4 id && IFS= read -r -d '' -u 4 path; do
+        [[ "$id" != "$HERDR_WORKSPACE_ID" && ! -e "$path" && ! -L "$path" ]] || continue
+        contains_path "$path" "${before[@]}" || continue
+        contains_path "$path" "${after[@]}" && continue
+        printf 'Closing Herdr workspace %s (%q)\n' "$id" "$path"
+        "$herdr" workspace close "$id" >/dev/null || status=1
+    done 4< "$tmp/physical"
+done 3< "$tmp/roots"
+
+if ! $apply; then
+    printf '%s\n' 'Use --apply to remove eligible worktrees and close their Herdr workspaces (including pane processes).'
+fi
+exit "$status"

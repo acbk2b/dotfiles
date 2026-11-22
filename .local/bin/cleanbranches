@@ -1,29 +1,40 @@
-#! /bin/bash
+#!/bin/bash
 
-FORCE="$1"
+FORCE=${1:-}
+git pull --ff-only --prune 1>/dev/null || exit 1
 
-# Fetch/prune old branches
-git fetch --prune
+snapshot=$(mktemp "${TMPDIR:-/tmp}/cleanbranches.XXXXXXXX") || exit 1
+trap 'rm -f -- "$snapshot"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+git worktree list --porcelain -z > "$snapshot" || exit 1
 
-# Remove worktrees whose branch is gone from the remote
-git worktree list --porcelain |
-    awk '/^worktree /{wt=$2} /^branch /{sub("refs/heads/","",$2); print $2"\t"wt}' |
-    while IFS=$'\t' read -r branch path; do
-        track=$(git for-each-ref --format='%(upstream:track)' "refs/heads/$branch")
-        if [[ "$track" == "[gone]" ]]; then
-            echo "Removing worktree $path"
-            if [[ "$FORCE" == "-f" ]]; then
-                git worktree remove --force "$path"
+status=0
+while IFS= read -r -d '' field; do
+    case $field in
+        'worktree '*) path=${field#worktree } ;;
+        'branch '*)
+            ref=${field#branch }
+            track=$(git for-each-ref --format='%(upstream:track)' "$ref") || { status=1; continue; }
+            [[ $track == '[gone]' ]] || continue
+            printf 'Removing worktree %q\n' "$path"
+            if [[ $FORCE == -f ]]; then
+                git worktree remove --force -- "$path" || status=1
             else
-                git worktree remove "$path"
+                git worktree remove -- "$path" || status=1
             fi
-        fi
-    done
+            ;;
+    esac
+done < "$snapshot"
 
-# Delete local branches whose upstream is gone
-if [[ "$FORCE" == "-f" ]]; then
-    # Force delete branches that are not fully merged
-    git branch -vv | awk '/: gone]/{sub(/^\*/,""); sub(/^\+/,""); print $1}' | xargs -r -I{} git branch -D {}
-else
-    git branch -vv | awk '/: gone]/{sub(/^\*/,""); sub(/^\+/,""); print $1}' | xargs -r -I{} git branch -d {}
-fi
+# Delete local branches whose upstream is gone, retaining Git's merge check by default.
+git for-each-ref --format='%(refname)%09%(upstream:track)' refs/heads > "$snapshot" || exit 1
+while IFS=$'\t' read -r ref track; do
+    [[ $track == '[gone]' ]] || continue
+    if [[ $FORCE == -f ]]; then
+        git branch -D -- "${ref#refs/heads/}" || status=1
+    else
+        git branch -d -- "${ref#refs/heads/}" || status=1
+    fi
+done < "$snapshot"
+exit "$status"
