@@ -17,6 +17,8 @@ Prefer authenticated CLIs over scraping web pages or hand-rolled API calls.
 - GitLab: `glab`
 - Jira: `acli`
 
+If you are running from a `herdr` session, assume `worktrees`, `panes`, and `workspaces` refer to their `herdr` counterparts. See the `herdr` skill (when required, do not pre-load) for more details
+
 ## Security
 
 - **Under no circumstances** read credentials, `.env` + vault files, etc
