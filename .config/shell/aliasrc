@@ -81,6 +81,10 @@ skills() {
           --agent codex \
           --global \
           -y
+    bunx skills add acbk2b/skills \
+        --agent codex \
+        --global \
+        -y
 }
 
 loc() {
