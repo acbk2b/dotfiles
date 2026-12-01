@@ -67,7 +67,7 @@ done < "$tmp/linked" > "$tmp/physical" || exit 1
 status=0
 while IFS= read -r -d '' -u 3 root; do
     if ! $apply; then
-        printf 'Would clean %q\n' "$root"
+        printf 'Would clean workspaces under %q\n' "$root"
         continue
     fi
     printf 'Cleaning %q\n' "$root"
