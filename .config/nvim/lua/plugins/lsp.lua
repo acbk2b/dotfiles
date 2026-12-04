@@ -51,11 +51,11 @@ return {
                     "gopls",
                     "jdtls",
                     "lua_ls",
-                    "pyright",
                     "rust_analyzer",
                     "sourcekit",
                     "terraformls",
                     "tsc",
+                    "ty",
                 })
             end
 
