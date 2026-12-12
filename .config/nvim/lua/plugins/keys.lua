@@ -17,6 +17,21 @@ return {
             { "cs", desc = "Change surrounding" },
             { "ds", desc = "Delete surrounding" },
             { "S",  mode = "v",                 desc = "Add surrounding in visual mode" },
+            {
+                "Sl",
+                function()
+                    local url = vim.trim(vim.fn.getreg("+"))
+                    if url == "" then
+                        return ""
+                    end
+                    vim.b.surround_108 = "[\r](" .. url .. ")"
+                    return "<Plug>VSurroundl"
+                end,
+                mode = "x",
+                ft = "markdown",
+                expr = true,
+                desc = "Wrap selection in Markdown link from clipboard",
+            }
         },
     },
     {
