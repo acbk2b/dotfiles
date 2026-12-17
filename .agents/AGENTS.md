@@ -16,7 +16,9 @@ Prefer authenticated CLIs over scraping web pages or hand-rolled API calls.
 - GitLab: `glab`
 - Jira: `acli`
 
-If you are running from a `herdr` session, assume `worktrees`, `panes`, and `workspaces` refer to their `herdr` counterparts. See the `herdr` skill (when required, do not pre-load) for more details
+If you are running from a `herdr` session, assume `worktrees`, `panes`, and `workspaces` refer to their `herdr` counterparts.
+See the `herdr` skill (when required, do not pre-load) for more details.
+Use `herdr worktree` rather than `git worktree` unless the user specifies otherwise.
 
 ## Security
 
@@ -26,3 +28,6 @@ If you are running from a `herdr` session, assume `worktrees`, `panes`, and `wor
 
 - Only add comments which are valuable/high-signal -- the code should be understandable enough to be somewhat self-documenting
   - Do not add narration comments, or document historical decisions in comments
+- Do not add parameters, branches, or abstractions for cases not required by the current task
+- Avoid shallow wrappers (pass-through functions, single-use helpers) that add indirection without hiding complexity or defining a needed boundary
+- Validate strictly at trust boundaries (external input, I/O); do not re-validate already-validated or guaranteed internal data
