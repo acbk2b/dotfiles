@@ -128,59 +128,54 @@ install_yay() {
     fi
 }
 
+COMMON_PKGS=(
+	curl
+	git
+	jq
+	pass
+	ripgrep
+	rsync
+	stow
+	tree-sitter-cli
+	zsh
+)
+
 if [ "${ID:-}" = "macos" ]; then
 	install_brew
 
 	PKGS=(
-		curl
+		"${COMMON_PKGS[@]}"
 		fd
 		fzf
-		git
-        herdr
-		jq
+		gh
+		herdr
 		neovim
 		openssh
-		tree-sitter-cli
-		pass
-		ripgrep
-		rsync
-		zsh
 	)
 	brew install "${PKGS[@]}"
 
 elif [ "${ID:-}" = "arch" ]; then
     install_yay
 	PKGS=(
-		curl
+		"${COMMON_PKGS[@]}"
 		fd
 		fzf
-		git
-		jq
+		github-cli
 		neovim
 		openssh
-		tree-sitter-cli
-		pass
-		ripgrep
-		rsync
-		zsh
 	)
 	yay -Sy --noconfirm --needed "${PKGS[@]}"
 	install_herdr
 
 elif [ "${ID:-}" = "debian" ] || [ "${ID:-}" = "ubuntu" ]; then
 	PKGS=(
+		"${COMMON_PKGS[@]}"
 		cron
-		curl
 		fd-find
 		gcc
-		git
-		jq
-		pass
-		ripgrep
-		rsync
+		gh
+		openssh-client
 		software-properties-common
-		tree-sitter-cli
-		zsh
 	)
 	sudo apt update && sudo apt install -y "${PKGS[@]}"
 
@@ -210,20 +205,15 @@ elif [ "${ID:-}" = "ol" ] || [ "${ID:-}" = "rhel" ]; then
 	fi
 
 	PKGS=(
+		"${COMMON_PKGS[@]}"
 		cronie
-		curl
 		fd-find
 		fzf
 		gcc
 		gcc-c++
-		git
-		jq
+		gh
 		make
-		pass
-		ripgrep
-		rsync
-		tree-sitter-cli
-		zsh
+		openssh-clients
 	)
 	sudo dnf update -y && sudo dnf install -y "${PKGS[@]}"
 
