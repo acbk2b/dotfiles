@@ -30,3 +30,5 @@ case "${ID:-}" in
 		exit 1
 		;;
 esac
+
+bun add -g --ignore-scripts @earendil-works/pi-coding-agent
